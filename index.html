@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kaseya Report Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d1117;--bg2:#161b22;--bg3:#21262d;--border:#30363d;
+  --blue:#58a6ff;--green:#3fb950;--yellow:#d29922;--red:#f85149;
+  --purple:#bc8cff;--orange:#f0883e;
+  --text:#e6edf3;--text-dim:#8b949e;--text-mute:#484f58;
+}
+html{scroll-behavior:smooth}
+body{font-family:'IBM Plex Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+header{background:var(--bg2);border-bottom:1px solid var(--border);padding:1.1rem 2rem;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50}
+.header-left{display:flex;align-items:center;gap:1rem}
+.logo-icon{width:38px;height:38px;background:var(--blue);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;flex-shrink:0}
+.header-title{font-size:1rem;font-weight:700}
+.header-sub{font-size:.72rem;color:var(--text-dim);font-family:'IBM Plex Mono',monospace}
+.header-right{display:flex;align-items:center;gap:.75rem}
+.save-badge{font-size:.72rem;color:var(--green);font-family:'IBM Plex Mono',monospace;background:rgba(63,185,80,.1);border:1px solid rgba(63,185,80,.3);padding:.25rem .7rem;border-radius:20px;opacity:0;transition:opacity .4s}
+.save-badge.show{opacity:1}
+.date-badge{font-family:'IBM Plex Mono',monospace;font-size:.75rem;color:var(--text-dim);background:var(--bg3);padding:.35rem .85rem;border-radius:6px;border:1px solid var(--border)}
+main{padding:2rem;max-width:1500px;margin:0 auto}
+.stats-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;margin-bottom:1.75rem}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:1.2rem 1.4rem;transition:border-color .2s,transform .2s}
+.stat-card:hover{border-color:var(--blue);transform:translateY(-2px)}
+.stat-label{font-size:.68rem;color:var(--text-dim);letter-spacing:1.2px;text-transform:uppercase;margin-bottom:.4rem}
+.stat-num{font-size:2rem;font-weight:700;font-family:'IBM Plex Mono',monospace}
+.c-blue{color:var(--blue)}.c-green{color:var(--green)}.c-red{color:var(--red)}.c-yellow{color:var(--yellow)}
+.toolbar{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:1rem}
+.search-box{flex:1;min-width:200px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:.6rem 1rem;color:var(--text);font-size:.88rem;outline:none;transition:border-color .2s}
+.search-box::placeholder{color:var(--text-mute)}
+.search-box:focus{border-color:var(--blue)}
+select.fsel{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:.6rem .9rem;color:var(--text);font-size:.82rem;outline:none;cursor:pointer}
+.btn{padding:.55rem 1rem;border-radius:8px;border:none;font-family:'IBM Plex Sans',sans-serif;font-size:.8rem;font-weight:700;cursor:pointer;transition:opacity .2s,transform .1s;display:inline-flex;align-items:center;gap:.4rem;white-space:nowrap}
+.btn:hover{opacity:.82}.btn:active{transform:scale(.97)}
+.btn-blue{background:var(--blue);color:#0d1117}.btn-green{background:var(--green);color:#0d1117}
+.btn-red{background:var(--red);color:#fff}.btn-purple{background:var(--purple);color:#0d1117}
+.btn-orange{background:var(--orange);color:#0d1117}.btn-ghost{background:var(--bg3);color:var(--text-dim);border:1px solid var(--border)}
+.count-info{font-size:.75rem;color:var(--text-dim);margin-bottom:.75rem;font-family:'IBM Plex Mono',monospace}
+.table-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:12px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:.82rem;min-width:1200px}
+thead{background:var(--bg3);border-bottom:1px solid var(--border)}
+th{padding:.8rem 1rem;text-align:left;font-size:.68rem;letter-spacing:1.2px;text-transform:uppercase;color:var(--text-dim);font-weight:700;white-space:nowrap;cursor:pointer;user-select:none}
+th:hover{color:var(--blue)}
+th .si{margin-left:3px;opacity:.3;font-size:.65rem}
+th.sorted .si{opacity:1;color:var(--blue)}
+tbody tr{border-bottom:1px solid var(--border);transition:background .15s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:rgba(88,166,255,.06)}
+td{padding:.78rem 1rem;vertical-align:middle}
+.no-col{font-family:'IBM Plex Mono',monospace;color:var(--text-mute);font-size:.75rem}
+.name-col{font-weight:700}
+.sbu-col{font-size:.75rem;color:var(--text-dim);font-family:'IBM Plex Mono',monospace}
+.serial-col{font-family:'IBM Plex Mono',monospace;font-size:.75rem;color:var(--purple)}
+.date-col{font-family:'IBM Plex Mono',monospace;font-size:.75rem;color:var(--text-dim)}
+.fu-col{font-size:.74rem;color:var(--text-dim);max-width:200px;line-height:1.5}
+.act-wrap{display:flex;gap:.35rem}
+.act{padding:.28rem .65rem;border-radius:6px;border:none;font-size:.72rem;font-weight:700;cursor:pointer;transition:opacity .2s}
+.act:hover{opacity:.75}
+.act-edit{background:rgba(88,166,255,.15);color:var(--blue)}
+.act-del{background:rgba(248,81,73,.15);color:var(--red)}
+.badge{display:inline-flex;align-items:center;gap:.25rem;padding:.2rem .6rem;border-radius:20px;font-size:.7rem;font-weight:700;white-space:nowrap}
+.b-ok{background:rgba(63,185,80,.13);color:var(--green);border:1px solid rgba(63,185,80,.25)}
+.b-term{background:rgba(248,81,73,.13);color:var(--red);border:1px solid rgba(248,81,73,.25)}
+.b-req{background:rgba(88,166,255,.13);color:var(--blue);border:1px solid rgba(88,166,255,.25)}
+.b-grp{background:rgba(188,140,255,.13);color:var(--purple);border:1px solid rgba(188,140,255,.25)}
+.empty{text-align:center;padding:4rem 2rem;color:var(--text-mute)}
+.empty .ico{font-size:3rem;margin-bottom:1rem}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(5px);z-index:200;display:none;align-items:center;justify-content:center;padding:1rem}
+.overlay.open{display:flex;animation:popIn .2s ease}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:2rem;width:100%;max-width:700px;max-height:92vh;overflow-y:auto}
+.modal-head{font-size:1rem;font-weight:700;margin-bottom:1.5rem;display:flex;align-items:center;justify-content:space-between}
+.modal-close{background:none;border:none;color:var(--text-dim);font-size:1.2rem;cursor:pointer}
+.modal-close:hover{color:var(--text)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1rem;margin-bottom:1.25rem}
+.fg{display:flex;flex-direction:column;gap:.35rem}
+.fg label{font-size:.68rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:.6px;font-weight:600}
+.fg input,.fg select,.fg textarea{background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:.55rem .85rem;color:var(--text);font-family:'IBM Plex Sans',sans-serif;font-size:.85rem;outline:none;transition:border-color .2s}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--blue)}
+.fg textarea{resize:vertical;min-height:64px}
+.span2{grid-column:span 2}
+.factions{display:flex;gap:.75rem;flex-wrap:wrap}
+.info-box{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:.9rem 1.1rem;font-size:.8rem;color:var(--text-dim);line-height:1.75;margin-bottom:1rem}
+.info-box code{background:var(--bg);padding:.1rem .35rem;border-radius:4px;font-family:'IBM Plex Mono',monospace;color:var(--blue);font-size:.75rem}
+.drop-zone{border:2px dashed var(--border);border-radius:10px;padding:2.5rem;text-align:center;cursor:pointer;transition:border-color .25s,background .25s;margin-bottom:1rem}
+.drop-zone:hover,.drop-zone.drag{border-color:var(--blue);background:rgba(88,166,255,.05)}
+.drop-zone .dico{font-size:2.5rem;margin-bottom:.6rem}
+.drop-zone p{color:var(--text-dim);font-size:.85rem}
+.drop-zone small{color:var(--text-mute);font-size:.75rem}
+#fileInput{display:none}
+.prev-wrap{max-height:180px;overflow:auto;border:1px solid var(--border);border-radius:8px;margin-bottom:1rem;display:none}
+.prev-wrap table{min-width:100%;font-size:.73rem}
+.prev-wrap thead{background:var(--bg3)}
+.prev-wrap td,.prev-wrap th{padding:.35rem .65rem;border-bottom:1px solid var(--border)}
+.gh-result{padding:.65rem 1rem;border-radius:8px;font-size:.8rem;margin-top:.75rem;display:none;line-height:1.6}
+.gh-result.ok{background:rgba(63,185,80,.1);color:var(--green);border:1px solid rgba(63,185,80,.25);display:block}
+.gh-result.err{background:rgba(248,81,73,.1);color:var(--red);border:1px solid rgba(248,81,73,.25);display:block}
+.gh-result.load{background:rgba(88,166,255,.08);color:var(--blue);border:1px solid rgba(88,166,255,.2);display:block}
+.del-modal{max-width:420px}
+.del-msg{color:var(--text-dim);font-size:.9rem;line-height:1.7;margin-bottom:1.5rem}
+.del-name{color:var(--text);font-weight:700}
+.toast{position:fixed;bottom:1.75rem;right:1.75rem;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:.8rem 1.2rem;font-size:.83rem;z-index:999;opacity:0;transform:translateY(10px);transition:all .3s;pointer-events:none;max-width:320px}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.t-green{border-color:rgba(63,185,80,.4);color:var(--green)}
+.toast.t-red{border-color:rgba(248,81,73,.4);color:var(--red)}
+.toast.t-blue{border-color:rgba(88,166,255,.4);color:var(--blue)}
+@keyframes popIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+@media(max-width:768px){main{padding:1rem}header{padding:1rem}.btn span{display:none}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="logo-icon">⚙️</div>
+    <div>
+      <div class="header-title">Kaseya Report Dashboard</div>
+      <div class="header-sub">Device Management &amp; Follow-Up Status</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <span class="save-badge" id="saveBadge">💾 Tersimpan</span>
+    <div class="date-badge" id="dateBadge"></div>
+  </div>
+</header>
+
+<main>
+  <div class="stats-row">
+    <div class="stat-card"><div class="stat-label">Total Devices</div><div class="stat-num c-blue" id="sTot">0</div></div>
+    <div class="stat-card"><div class="stat-label">Installed</div><div class="stat-num c-green" id="sInst">0</div></div>
+    <div class="stat-card"><div class="stat-label">Device Terminate</div><div class="stat-num c-red" id="sTerm">0</div></div>
+    <div class="stat-card"><div class="stat-label">Request Tiket</div><div class="stat-num c-yellow" id="sReq">0</div></div>
+  </div>
+
+  <div class="toolbar">
+    <input class="search-box" id="searchInput" placeholder="🔍  Cari nama, serial, komputer, SBU...">
+    <select class="fsel" id="fResult">
+      <option value="">Semua Result</option>
+      <option value="Terminate">Device Terminate</option>
+      <option value="REQ">Request Tiket</option>
+    </select>
+    <select class="fsel" id="fGroup"><option value="">Semua Grouping</option></select>
+    <button class="btn btn-blue"   onclick="openAdd()">＋ <span>Tambah</span></button>
+    <button class="btn btn-orange" onclick="openImport()">📂 <span>Import Excel/CSV</span></button>
+    <button class="btn btn-green"  onclick="exportCSV()">↓ <span>Export CSV</span></button>
+    <button class="btn btn-purple" onclick="openGithub()">⬆️ <span>Upload GitHub</span></button>
+    <button class="btn btn-red"    onclick="clearAll()" title="Hapus semua data">🗑</button>
+  </div>
+  <div class="count-info" id="countInfo"></div>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th onclick="srt(0)">No<span class="si">↕</span></th>
+        <th onclick="srt(1)">Full Name<span class="si">↕</span></th>
+        <th onclick="srt(2)">SBU<span class="si">↕</span></th>
+        <th>Status</th>
+        <th onclick="srt(4)">Serial / Mac<span class="si">↕</span></th>
+        <th onclick="srt(5)">Computer Name<span class="si">↕</span></th>
+        <th onclick="srt(6)">First Check In<span class="si">↕</span></th>
+        <th>Result</th>
+        <th onclick="srt(8)">Grouping<span class="si">↕</span></th>
+        <th>Status FU</th>
+        <th>Aksi</th>
+      </tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="empty" id="emptyState" style="display:none">
+      <div class="ico">📭</div><div>Tidak ada data ditemukan</div>
+    </div>
+  </div>
+</main>
+
+<!-- MODAL TAMBAH/EDIT -->
+<div class="overlay" id="mAdd">
+  <div class="modal">
+    <div class="modal-head">
+      <span id="mAddTitle">➕ Tambah Data Baru</span>
+      <button class="modal-close" onclick="closeM('mAdd')">✕</button>
+    </div>
+    <div class="fgrid">
+      <div class="fg"><label>Full Name *</label><input id="fName" placeholder="nama.user"></div>
+      <div class="fg"><label>SBU</label><input id="fSbu" placeholder="unit.abm.tmt"></div>
+      <div class="fg"><label>Status</label>
+        <select id="fStatus"><option>Installed</option><option>Not Installed</option></select></div>
+      <div class="fg"><label>Serial Number / Mac *</label><input id="fSerial" placeholder="5CDB1067FV"></div>
+      <div class="fg"><label>Computer Name</label><input id="fComp" placeholder="Desk-5CDB1067FV"></div>
+      <div class="fg"><label>First Check In</label><input type="date" id="fDate"></div>
+      <div class="fg"><label>Result</label><input id="fResult" placeholder="Device Terminate / REQ00XXXXX"></div>
+      <div class="fg"><label>Grouping</label><input id="fGroup" placeholder="CK HO / SSB"></div>
+      <div class="fg span2"><label>Status FU</label>
+        <textarea id="fStatusFU" placeholder="Done - User Confirmed to terminate Kaseya..."></textarea></div>
+    </div>
+    <div class="factions">
+      <button class="btn btn-blue" onclick="saveRow()">💾 Simpan</button>
+      <button class="btn btn-ghost" onclick="closeM('mAdd')">Batal</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL KONFIRMASI HAPUS -->
+<div class="overlay" id="mDel">
+  <div class="modal del-modal">
+    <div class="modal-head">
+      <span>🗑️ Konfirmasi Hapus</span>
+      <button class="modal-close" onclick="closeM('mDel')">✕</button>
+    </div>
+    <div class="del-msg">
+      Yakin ingin menghapus data:<br>
+      <span class="del-name" id="delName"></span><br><br>
+      Aksi ini <strong style="color:var(--red)">tidak bisa dibatalkan</strong>.
+    </div>
+    <div class="factions">
+      <button class="btn btn-red" onclick="confirmDel()">🗑️ Ya, Hapus</button>
+      <button class="btn btn-ghost" onclick="closeM('mDel')">Batal</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL IMPORT -->
+<div class="overlay" id="mImport">
+  <div class="modal">
+    <div class="modal-head">
+      <span>📂 Import dari Excel / CSV</span>
+      <button class="modal-close" onclick="closeM('mImport');resetImport()">✕</button>
+    </div>
+    <div class="info-box">
+      <b>Kolom yang dikenali otomatis:</b><br>
+      <code>Full Name</code> · <code>SBU</code> · <code>Status</code> · <code>Serial Number/Mac Address</code> ·
+      <code>Computer Name</code> · <code>First check in</code> · <code>Result</code> · <code>Grouping</code> · <code>Status FU</code>
+    </div>
+    <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+      <div class="dico">📁</div>
+      <p><b>Klik atau drag &amp; drop file di sini</b></p>
+      <small>Mendukung .xlsx · .xls · .csv</small>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleFile(this.files[0])">
+    </div>
+    <div class="prev-wrap" id="prevWrap"></div>
+    <div class="factions">
+      <button class="btn btn-blue" id="importBtn" onclick="doImport()" style="display:none">✅ Import Data</button>
+      <button class="btn btn-ghost" onclick="closeM('mImport');resetImport()">Tutup</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL GITHUB -->
+<div class="overlay" id="mGithub">
+  <div class="modal">
+    <div class="modal-head">
+      <span>⬆️ Upload ke GitHub Pages</span>
+      <button class="modal-close" onclick="closeM('mGithub')">✕</button>
+    </div>
+    <div class="info-box">
+      Buat <b>Personal Access Token</b> di:<br>
+      GitHub → Settings → Developer settings → Personal access tokens → <b>Tokens (classic)</b><br>
+      Centang permission: <code>repo</code> → Generate token → paste di bawah.
+    </div>
+    <div class="fgrid">
+      <div class="fg"><label>GitHub Username</label><input id="ghUser" placeholder="inosondi"></div>
+      <div class="fg"><label>Repository Name</label><input id="ghRepo" placeholder="kaseya-report"></div>
+      <div class="fg span2"><label>Personal Access Token</label>
+        <input id="ghToken" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"></div>
+      <div class="fg"><label>Nama File</label><input id="ghFile" value="index.html"></div>
+      <div class="fg"><label>Branch</label><input id="ghBranch" value="main"></div>
+    </div>
+    <div class="factions">
+      <button class="btn btn-purple" onclick="uploadGithub()">⬆️ Upload Sekarang</button>
+      <button class="btn btn-ghost" onclick="closeM('mGithub')">Tutup</button>
+    </div>
+    <div id="ghResult" class="gh-result"></div>
+  </div>
+</div>
+
+<div class="toast" id="toastEl"></div>
+
+<script>
+const STORAGE_KEY='kaseya_v2';
+const DEFAULT=[
+  {name:"dwi.bi",sbu:"unlocated.abm.tmt",status:"Installed",serial:"5CDB1067FV",computer:"Desk-5CDB1067FV",date:"11/5/2024",result:"Device Terminate",group:"CK HO",statusfu:"Done - User Confirmed to terminate Kaseya"},
+  {name:"victory.cindy",sbu:"ck-ho.ck.tmt",status:"Installed",serial:"5CG2514D9N",computer:"CKB-5CG2514D9N",date:"11/5/2024",result:"REQ0072716",group:"CK HO",statusfu:"Done Request Tiket"},
+  {name:"amin.nurdin",sbu:"ssb-cikupa.ssb.abm.tmt",status:"Installed",serial:"1WS6VM13",computer:"Backup-Lina",date:"11/22/2024",result:"REQ0090528",group:"SSB",statusfu:"Done Request Tiket"},
+  {name:"CK",sbu:"unlocated.abm.tmt",status:"Installed",serial:"5C40473ZBB",computer:"5C40473ZBB",date:"11/8/2024",result:"Device Terminate",group:"CK HO",statusfu:"Done - User Confirmed to terminate Kaseya"},
+];
+let data=[],editIdx=-1,deleteIdx=-1,importBuf=[],sortCol=-1,sortDir=1;
+
+function loadData(){try{data=JSON.parse(localStorage.getItem(STORAGE_KEY))||[...DEFAULT]}catch{data=[...DEFAULT]}}
+function saveData(){
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+  const b=document.getElementById('saveBadge');
+  b.classList.add('show');setTimeout(()=>b.classList.remove('show'),2200);
+}
+function clearAll(){
+  if(!confirm('Hapus SEMUA data? Tidak bisa dibatalkan!'))return;
+  data=[];saveData();render();toast('Semua data dihapus','t-red');
+}
+function openM(id){document.getElementById(id).classList.add('open')}
+function closeM(id){document.getElementById(id).classList.remove('open')}
+
+// FORM
+function resetForm(){
+  ['fName','fSbu','fSerial','fComp','fDate','fResult','fGroup','fStatusFU'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('fStatus').value='Installed';
+}
+function fillForm(d){
+  document.getElementById('fName').value=d.name;document.getElementById('fSbu').value=d.sbu;
+  document.getElementById('fStatus').value=d.status;document.getElementById('fSerial').value=d.serial;
+  document.getElementById('fComp').value=d.computer;document.getElementById('fDate').value=d.date;
+  document.getElementById('fResult').value=d.result;document.getElementById('fGroup').value=d.group;
+  document.getElementById('fStatusFU').value=d.statusfu;
+}
+function getForm(){return{
+  name:document.getElementById('fName').value.trim(),sbu:document.getElementById('fSbu').value.trim(),
+  status:document.getElementById('fStatus').value,serial:document.getElementById('fSerial').value.trim(),
+  computer:document.getElementById('fComp').value.trim(),date:document.getElementById('fDate').value,
+  result:document.getElementById('fResult').value.trim(),group:document.getElementById('fGroup').value.trim(),
+  statusfu:document.getElementById('fStatusFU').value.trim()
+}}
+function openAdd(){editIdx=-1;resetForm();document.getElementById('mAddTitle').textContent='➕ Tambah Data Baru';openM('mAdd')}
+function openEdit(i){editIdx=i;fillForm(data[i]);document.getElementById('mAddTitle').textContent='✏️ Edit Data';openM('mAdd')}
+function saveRow(){
+  const d=getForm();
+  if(!d.name||!d.serial){toast('Nama dan Serial Number wajib diisi!','t-red');return}
+  if(editIdx>=0){data[editIdx]=d;toast('✏️ Data berhasil diupdate','t-blue')}
+  else{data.push(d);toast('✅ Data berhasil ditambahkan','t-green')}
+  saveData();closeM('mAdd');render();
+}
+
+// DELETE
+function openDelete(i){
+  deleteIdx=i;
+  document.getElementById('delName').textContent=data[i].name+' ('+data[i].serial+')';
+  openM('mDel');
+}
+function confirmDel(){
+  if(deleteIdx<0)return;
+  const name=data[deleteIdx].name;
+  data.splice(deleteIdx,1);deleteIdx=-1;
+  saveData();closeM('mDel');render();
+  toast('🗑️ "'+name+'" dihapus','t-red');
+}
+
+// RENDER
+function esc(s){return(s||'').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function resBadge(r){
+  if(r.includes('Terminate'))return'<span class="badge b-term">🔴 '+esc(r)+'</span>';
+  if(r.startsWith('REQ'))return'<span class="badge b-req">🔵 '+esc(r)+'</span>';
+  return'<span class="badge b-req">'+esc(r)+'</span>';
+}
+function render(){
+  const rows=getFiltered();
+  const tbody=document.getElementById('tbody');
+  const empty=document.getElementById('emptyState');
+  updateStats();updateGroupSel();
+  document.getElementById('countInfo').textContent='Menampilkan '+rows.length+' dari '+data.length+' record';
+  if(!rows.length){tbody.innerHTML='';empty.style.display='block';return}
+  empty.style.display='none';
+  tbody.innerHTML=rows.map((d,i)=>{
+    const ri=data.indexOf(d);
+    return'<tr>'+
+      '<td class="no-col">'+(i+1)+'</td>'+
+      '<td class="name-col">'+esc(d.name)+'</td>'+
+      '<td class="sbu-col">'+esc(d.sbu)+'</td>'+
+      '<td><span class="badge b-ok">✅ '+esc(d.status)+'</span></td>'+
+      '<td class="serial-col">'+esc(d.serial)+'</td>'+
+      '<td>'+esc(d.computer)+'</td>'+
+      '<td class="date-col">'+esc(d.date)+'</td>'+
+      '<td>'+resBadge(d.result)+'</td>'+
+      '<td><span class="badge b-grp">'+esc(d.group)+'</span></td>'+
+      '<td class="fu-col">'+esc(d.statusfu)+'</td>'+
+      '<td><div class="act-wrap">'+
+        '<button class="act act-edit" onclick="openEdit('+ri+')">✏️ Edit</button>'+
+        '<button class="act act-del" onclick="openDelete('+ri+')">🗑 Hapus</button>'+
+      '</div></td></tr>';
+  }).join('');
+}
+function updateStats(){
+  document.getElementById('sTot').textContent=data.length;
+  document.getElementById('sInst').textContent=data.filter(d=>d.status==='Installed').length;
+  document.getElementById('sTerm').textContent=data.filter(d=>(d.result||'').includes('Terminate')).length;
+  document.getElementById('sReq').textContent=data.filter(d=>(d.result||'').startsWith('REQ')).length;
+}
+function updateGroupSel(){
+  const sel=document.getElementById('fGroup'),cur=sel.value;
+  const grps=[...new Set(data.map(d=>d.group).filter(Boolean))].sort();
+  sel.innerHTML='<option value="">Semua Grouping</option>'+grps.map(g=>'<option value="'+g+'">'+g+'</option>').join('');
+  sel.value=cur;
+}
+
+// FILTER + SORT
+function getFiltered(){
+  const q=document.getElementById('searchInput').value.toLowerCase();
+  const fr=document.getElementById('fResult').value;
+  const fg=document.getElementById('fGroup').value;
+  return data.filter(d=>{
+    const m=!q||[d.name,d.serial,d.computer,d.sbu,d.statusfu,d.result].some(v=>(v||'').toLowerCase().includes(q));
+    const rm=!fr||(fr==='REQ'?d.result.startsWith('REQ'):d.result.includes(fr));
+    const gm=!fg||d.group===fg;
+    return m&&rm&&gm;
+  });
+}
+document.getElementById('searchInput').addEventListener('input',render);
+document.getElementById('fResult').addEventListener('change',render);
+document.getElementById('fGroup').addEventListener('change',render);
+function srt(col){
+  if(sortCol===col)sortDir*=-1;else{sortCol=col;sortDir=1}
+  data.sort((a,b)=>(Object.values(a)[col]||'').localeCompare(Object.values(b)[col]||'')*sortDir);
+  document.querySelectorAll('th').forEach((t,i)=>t.classList.toggle('sorted',i===col));
+  render();
+}
+
+// EXPORT CSV
+function exportCSV(){
+  const hdr=['No','Full Name','SBU','Status','Serial/Mac','Computer Name','First Check In','Result','Grouping','Status FU'];
+  const rows=data.map((d,i)=>[i+1,d.name,d.sbu,d.status,d.serial,d.computer,d.date,d.result,d.group,d.statusfu]);
+  const csv=[hdr,...rows].map(r=>r.map(v=>'"'+(v||'').toString().replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,\uFEFF'+encodeURIComponent(csv);
+  a.download='kaseya-'+new Date().toISOString().slice(0,10)+'.csv';
+  a.click();toast('✅ CSV berhasil didownload','t-green');
+}
+
+// IMPORT
+function openImport(){resetImport();openM('mImport')}
+const dz=document.getElementById('dropZone');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');handleFile(e.dataTransfer.files[0])});
+const COL={'full name':'name','fullname':'name','nama':'name','sbu':'sbu','status':'status',
+  'serial number/mac address':'serial','serial number':'serial','mac address':'serial','serial':'serial',
+  'computer name':'computer','computername':'computer','first check in':'date','first check':'date','tanggal':'date',
+  'result':'result','grouping':'group','group':'group','status fu':'statusfu','status follow up':'statusfu','statusfu':'statusfu'};
+function mapRow(headers,values){
+  const obj={name:'',sbu:'',status:'Installed',serial:'',computer:'',date:'',result:'',group:'',statusfu:''};
+  headers.forEach((h,i)=>{const k=COL[(h||'').toLowerCase().trim()];if(k)obj[k]=(values[i]||'').toString().trim()});
+  return obj;
+}
+function parseCSV(text){
+  const lines=text.split('\n').filter(l=>l.trim());
+  function pl(l){const res=[];let cur='',inQ=false;for(const c of l){if(c==='"'){inQ=!inQ}else if(c===','&&!inQ){res.push(cur.trim());cur=''}else{cur+=c}}res.push(cur.trim());return res}
+  const hdrs=pl(lines[0]);
+  return lines.slice(1).map(l=>mapRow(hdrs,pl(l)));
+}
+function handleFile(file){
+  if(!file)return;
+  const ext=file.name.split('.').pop().toLowerCase();
+  const reader=new FileReader();
+  reader.onload=e=>{
+    let rows=[];
+    try{
+      if(ext==='csv'){rows=parseCSV(e.target.result)}
+      else{const wb=XLSX.read(e.target.result,{type:'binary'});const ws=wb.Sheets[wb.SheetNames[0]];const json=XLSX.utils.sheet_to_json(ws,{defval:''});rows=json.map(r=>mapRow(Object.keys(r),Object.values(r).map(String)))}
+      importBuf=rows.filter(r=>r.name||r.serial);showPreview(importBuf);
+    }catch(err){toast('Gagal membaca file: '+err.message,'t-red')}
+  };
+  if(ext==='csv')reader.readAsText(file,'UTF-8');else reader.readAsBinaryString(file);
+}
+function showPreview(rows){
+  if(!rows.length){toast('Tidak ada data yang bisa dibaca','t-red');return}
+  const cols=['name','sbu','status','serial','computer','date','result','group','statusfu'];
+  const lbls=['Full Name','SBU','Status','Serial','Computer','Date','Result','Group','Status FU'];
+  const pv=document.getElementById('prevWrap');
+  pv.innerHTML='<table><thead><tr>'+lbls.map(l=>'<th>'+l+'</th>').join('')+'</tr></thead><tbody>'+
+    rows.slice(0,5).map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c])+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+  pv.style.display='block';
+  document.getElementById('importBtn').style.display='inline-flex';
+  toast('📋 Preview '+rows.length+' baris siap diimport','t-blue');
+}
+function doImport(){
+  if(!importBuf.length)return;
+  data.push(...importBuf);saveData();render();
+  closeM('mImport');resetImport();
+  toast('✅ '+importBuf.length+' data berhasil diimport','t-green');importBuf=[];
+}
+function resetImport(){
+  document.getElementById('prevWrap').style.display='none';
+  document.getElementById('prevWrap').innerHTML='';
+  document.getElementById('importBtn').style.display='none';
+  document.getElementById('fileInput').value='';importBuf=[];
+}
+
+// GITHUB UPLOAD
+function openGithub(){document.getElementById('ghResult').className='gh-result';openM('mGithub')}
+async function uploadGithub(){
+  const user=document.getElementById('ghUser').value.trim();
+  const repo=document.getElementById('ghRepo').value.trim();
+  const token=document.getElementById('ghToken').value.trim();
+  const fname=document.getElementById('ghFile').value.trim()||'index.html';
+  const branch=document.getElementById('ghBranch').value.trim()||'main';
+  const status=document.getElementById('ghResult');
+  if(!user||!repo||!token){toast('Username, Repo, dan Token wajib diisi!','t-red');return}
+  status.className='gh-result load';status.textContent='⏳ Mengupload ke GitHub...';
+  try{
+    const content=btoa(unescape(encodeURIComponent(document.documentElement.outerHTML)));
+    let sha='';
+    const check=await fetch('https://api.github.com/repos/'+user+'/'+repo+'/contents/'+fname+'?ref='+branch,
+      {headers:{Authorization:'token '+token,'Accept':'application/vnd.github.v3+json'}});
+    if(check.ok){const j=await check.json();sha=j.sha||''}
+    const body={message:'Update '+fname+' - '+new Date().toLocaleString('id-ID'),content,branch};
+    if(sha)body.sha=sha;
+    const res=await fetch('https://api.github.com/repos/'+user+'/'+repo+'/contents/'+fname,
+      {method:'PUT',headers:{Authorization:'token '+token,'Accept':'application/vnd.github.v3+json','Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(res.ok){
+      const url='https://'+user+'.github.io/'+repo;
+      status.className='gh-result ok';
+      status.innerHTML='✅ Berhasil diupload!<br>🌐 <a href="'+url+'" target="_blank" style="color:var(--green)">'+url+'</a><br><small>Tunggu 1-2 menit agar perubahan tampil.</small>';
+      toast('✅ Upload GitHub berhasil!','t-green');
+    }else{
+      const err=await res.json();status.className='gh-result err';status.textContent='❌ Gagal: '+(err.message||res.status);
+    }
+  }catch(e){status.className='gh-result err';status.textContent='❌ Error: '+e.message}
+}
+
+// TOAST
+let toastTimer;
+function toast(msg,type){
+  const el=document.getElementById('toastEl');
+  el.textContent=msg;el.className='toast show '+(type||'t-green');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.className='toast',3000);
+}
+
+// CLOSE ON BACKDROP
+document.querySelectorAll('.overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open')}));
+
+// INIT
+document.getElementById('dateBadge').textContent=new Date().toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'long',year:'numeric'});
+loadData();render();
+</script>
+</body>
+</html>
